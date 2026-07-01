@@ -17,30 +17,172 @@ Everything runs **locally** against [Ollama](https://ollama.com). No cloud calls
 
 ## How it works
 
+# Pipeline Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                            PROJECT EXECUTION LOOP                           │
+│                 Continues until all milestones are completed                │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+      ┌─────────┐
+      │ Planner │
+      └────┬────┘
+           │
+           ▼
+   ┌────────────┐
+   │ Debater A  │
+   └────┬───────┘
+        │
+        ▼
+   ┌────────────┐
+   │ Debater B  │
+   └────┬───────┘
+        │
+        ▼
+   ┌────────────┐
+   │   Judge    │
+   └────┬───────┘
+        │
+        ▼
+┌────────────────┐
+│   Architect    │
+└──────┬─────────┘
+       │
+       ▼
+┌────────────────┐
+│  Implementor   │
+└──────┬─────────┘
+       │
+       ▼
+┌────────────────┐
+│    Reviewer    │
+└───┬────────┬───┘
+    │        │
+ PASS      FAIL
+    │        │
+    │        ▼
+    │   ┌──────────────┐
+    │   │ Implementor  │
+    │   └──────┬───────┘
+    │          │
+    │          ▼
+    │   ┌──────────────┐
+    │   │   Reviewer   │
+    │   └──────────────┘
+    │
+    ▼
+┌────────────────┐
+│     Tester     │
+└───┬────────┬───┘
+    │        │
+ PASS      FAIL
+    │        │
+    │        ▼
+    │   ┌──────────────┐
+    │   │ Implementor  │
+    │   └──────┬───────┘
+    │          │
+    │          └───────► Review Cycle
+    │
+    ▼
+┌────────────────┐
+│     Linter     │
+└───┬────────┬───┘
+    │        │
+ PASS      FAIL
+    │        │
+    │        ▼
+    │   ┌──────────────┐
+    │   │ Implementor  │
+    │   └──────┬───────┘
+    │          │
+    │          └───────► Review Cycle
+    │
+    ▼
+┌────────────────┐
+│   Committer    │
+└──────┬─────────┘
+       │
+       ▼
+┌────────────────┐
+│     Memory     │
+└──────┬─────────┘
+       │
+       ▼
+┌────────────────────────────────────────────────────────────┐
+│      Milestone Completed → Return to Planner Loop         │
+└────────────────────────────────────────────────────────────┘
 ```
-                 ┌──────────────────────── loop until no milestones remain ────
-                 ▼                                                            │
-  planner → debater_a → debater_b → judge → architect → implementor           │
-                                                            │                 │
-                                                            ▼                 │
-                                       ┌──────────────→ reviewer ──pass──┐    │
-                                       │                   │ fail        │    │
-                                       │                   ▼             ▼    │
-                                       │              implementor      tester │
-                                       │                                 │    │
-                                       │           fail ◄────────────────┤    │
-                                       │            │                    │pass│
-                                       
-                                       │            ▼                    ▼    │
-                                       │       implementor            linter  │
-                                       │                                 │    │
-                                       │           fail ◄────────────────┤    │
-                                       │                                 │pass│
-                                       └─────────── re-review ◄──────────┘    │
-                                                            │                 │
-                                                       pass ▼                 │
-                                                       committer → memory ────┘
+
+---
+
+# Agent Responsibilities
+
+| Agent | Responsibility |
+|-------|---------------|
+| Planner | Select next milestone and define objectives |
+| Debater A | Propose implementation strategy |
+| Debater B | Challenge assumptions and suggest alternatives |
+| Judge | Select the strongest approach |
+| Architect | Convert strategy into technical design |
+| Implementor | Write production code |
+| Reviewer | Verify architecture, style, requirements, and constraints |
+| Tester | Run automated tests and validate functionality |
+| Linter | Enforce formatting and code quality |
+| Committer | Save approved changes |
+| Memory | Persist lessons learned, patterns, and milestone state |
+
+---
+
+# Execution Cycle
+
+```text
+PLAN
+ ↓
+DEBATE
+ ↓
+JUDGE
+ ↓
+DESIGN
+ ↓
+IMPLEMENT
+ ↓
+REVIEW
+ ↓
+TEST
+ ↓
+LINT
+ ↓
+COMMIT
+ ↓
+LEARN
+ ↓
+NEXT MILESTONE
 ```
+
+---
+
+# Recovery Logic
+
+Reviewer Fail
+→ Implementor
+
+Tester Fail
+→ Implementor
+→ Reviewer
+→ Tester
+
+Linter Fail
+→ Implementor
+→ Reviewer
+→ Tester
+→ Linter
+
+Success
+→ Committer
+→ Memory Update
+→ Next Milestone
 
 - **Repair loops:** a failing review, test, or lint routes back to the
   Implementor with the concrete failure feedback. Bounded by
