@@ -209,6 +209,27 @@ class Config:
         return int(self.execution.get("gate_retry_bonus", 5))
 
     @property
+    def auto_skip_on_test_exhaust(self) -> bool:
+        """Auto-skip (don't block, don't prompt) a milestone that exhausts its
+        repair budget on test/lint failures — in BOTH headless and
+        interactive runs.
+
+        Useful for projects where some milestones genuinely can't be tested
+        locally (they need live API keys, external services, etc.): rather
+        than looping through the full repair budget and then blocking (or
+        prompting an attached operator to press "skip" by hand) every time,
+        the milestone is marked ``skipped`` and the planner moves straight
+        on to the next one. Same end state as the operator's manual "skip"
+        choice at the gate.
+
+        Does not affect the reviewer's own repair-budget exhaustion —
+        structural review failures still prompt interactively (or block
+        headlessly) by default, since those usually mean the implementation
+        itself is broken rather than "untestable".
+        """
+        return bool(self.execution.get("auto_skip_on_test_exhaust", True))
+
+    @property
     def max_milestones_per_run(self) -> int:
         return int(self.execution.get("max_milestones_per_run", 0))
 

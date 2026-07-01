@@ -33,7 +33,7 @@ class PipelineStopped(BaseException):
 
 _PROMPT = """
 {name}
-status: blocked
+status: blocked ({phase} gate)
 attempts: {attempts}/{cap}
 
 Continue anyway?
@@ -60,7 +60,7 @@ def _interactive_available(cfg: Config) -> bool:
         return False
 
 
-def escalate(state: dict, cfg: Config, milestone: str) -> str:
+def escalate(state: dict, cfg: Config, milestone: str, phase: str = "review") -> str:
     """Handle a milestone that has exhausted its repair budget.
 
     Mutates ``state`` according to the operator's choice and returns the name
@@ -68,16 +68,40 @@ def escalate(state: dict, cfg: Config, milestone: str) -> str:
     (all of which are already valid targets in the reviewer/linter conditional
     edge maps). May raise :class:`PipelineStopped`.
 
-    If no interactive terminal is attached (or the config disables the gate,
-    e.g. for unattended/CI runs), falls back to the original headless
-    behaviour: route straight to ``memory``, which blocks the milestone.
+    ``phase`` distinguishes which gate exhausted the budget — ``"review"``
+    (structural review failure) or ``"test"`` (test/lint failure after the
+    linter).
+
+    Test/lint exhaustion (``phase == "test"``) auto-skips unconditionally
+    when ``cfg.auto_skip_on_test_exhaust`` is on (default), *whether or not*
+    an interactive terminal is attached: some milestones genuinely can't be
+    tested locally (they need live API keys, external services, etc.), so
+    repeatedly prompting the operator to press "skip" by hand every time
+    that milestone's tests fail isn't useful — it just moves the milestone
+    straight to the next one, same as the manual "skip" choice below.
+
+    Structural review failures (``phase == "review"``) still go through the
+    interactive prompt when a terminal is attached, since those usually mean
+    the implementation itself is broken rather than "untestable" — an
+    operator call is more useful there. If no interactive terminal is
+    attached (or the config disables the gate), review exhaustion falls back
+    to the original headless behaviour: route to ``memory``, which blocks
+    the milestone.
     """
+    if phase == "test" and cfg.auto_skip_on_test_exhaust:
+        state["skip_milestone"] = True
+        state.setdefault("history", []).append(
+            f"Gate: auto-skipped '{milestone}' after exhausting the repair "
+            "budget on test/lint failures (auto_skip_on_test_exhaust)."
+        )
+        return "memory"
+
     if not _interactive_available(cfg):
         return "memory"
 
     attempts = int(state.get("repair_attempts", 0))
     cap = cfg.max_repair_attempts + int(state.get("repair_budget_bonus", 0))
-    print(_PROMPT.format(name=milestone, attempts=attempts, cap=cap))
+    print(_PROMPT.format(name=milestone, attempts=attempts, cap=cap, phase=phase))
 
     while True:
         try:

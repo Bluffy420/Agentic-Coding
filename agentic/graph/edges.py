@@ -50,7 +50,8 @@ def route_after_reviewer(state: dict, cfg: Config) -> str:
     review = state.get("last_review", {}) or {}
     if review.get("passed") is False:
         if _exhausted(state, cfg):
-            return gate.escalate(state, cfg, state.get("current_milestone", ""))
+            return gate.escalate(state, cfg, state.get("current_milestone", ""),
+                                  phase="review")
         return "implementor"
 
     test = state.get("last_test", {}) or {}
@@ -80,7 +81,8 @@ def route_after_linter(state: dict, cfg: Config) -> str:
     lint_failed = lint.get("ran") and lint.get("passed") is False
     if test_failed or lint_failed:
         if _exhausted(state, cfg):
-            return gate.escalate(state, cfg, state.get("current_milestone", ""))
+            return gate.escalate(state, cfg, state.get("current_milestone", ""),
+                                  phase="test")
         return "implementor"
     # Tests and lint passed -> re-review before committing.
     return "reviewer"

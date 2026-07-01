@@ -43,6 +43,13 @@ execution:
   interactive_gate: true
   # Extra repair attempts granted when the operator chooses "retry" at the gate.
   gate_retry_bonus: 5
+  # When a milestone exhausts its repair budget on TEST/LINT failures
+  # specifically, auto-skip it (same as choosing "skip" at the gate) and move
+  # straight on to the next milestone — no prompt, even in interactive runs.
+  # Handy for milestones that can't be tested locally (need live API keys,
+  # external services, etc). Structural review failures are unaffected and
+  # still prompt/block as before.
+  auto_skip_on_test_exhaust: true
   # Maximum milestones to process in one `python main.py` run. 0 = unlimited.
   max_milestones_per_run: 0
   # Recursion limit handed to LangGraph (loops back many times).
