@@ -1,0 +1,23 @@
+# Agentic Pipeline — gitignore
+
+# secrets
+.env
+*.env
+!*.env.example
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# runtime state
+storage/
+e2e_target/
+
+# editor
+.vscode/
+.idea/

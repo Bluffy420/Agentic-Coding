@@ -1,0 +1,45 @@
+ollama:
+  base_url: http://localhost:11434
+  num_ctx: 32000
+  request_timeout: 600
+  temperature: 0.15
+models:
+  planner_model: qwen2.5-coder:7b
+  debater_model: qwen2.5-coder:7b
+  judge_model: qwen2.5-coder:7b
+  architect_model: qwen2.5-coder:7b
+  implementor_model: qwen2.5-coder:7b
+  review_model: qwen2.5-coder:7b
+  fix_planner_model: qwen2.5-coder:7b
+  testwriter_model: qwen2.5-coder:7b
+  tester_model: qwen2.5-coder:7b
+  linter_model: qwen2.5-coder:7b
+  committer_model: qwen2.5-coder:7b
+  memory_model: qwen2.5-coder:7b
+model_options:
+  implementor_model:
+    temperature: 0.05
+  review_model:
+    temperature: 0.0
+execution:
+  max_repair_attempts: 4
+  max_block_retries: 2
+  # Prompt interactively when a milestone exhausts its repair budget,
+  # offering continue/retry/skip/ignore-tests/stop instead of silently
+  # blocking. Only kicks in when stdin is a TTY. Set false for CI/unattended runs.
+  interactive_gate: true
+  # Extra repair attempts granted when the operator chooses "retry" at the gate.
+  gate_retry_bonus: 5
+  max_milestones_per_run: 0
+  graph_recursion_limit: 200
+  run_linters: true
+  run_tests: true
+  auto_commit: true
+paths:
+  plan_file: PROJECT_PLAN.md
+  database: storage/memory.db
+  protected:
+  - .git
+  - .venv
+  - storage/memory.db
+  - agentic

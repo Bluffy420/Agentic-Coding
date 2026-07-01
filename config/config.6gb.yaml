@@ -1,0 +1,92 @@
+# Agentic Pipeline — 6 GB VRAM profile (RTX 4050 Laptop and similar).
+#
+# Goal: run fully on a 6 GB card. Two levers matter most:
+#   1. ONE model for every role. Heterogeneous role->model maps force Ollama to
+#      evict and reload weights between agents on every milestone — minutes of
+#      pure load latency. A homogeneous map keeps qwen2.5-coder:7b (~4.7 GB)
+#      resident for the whole run.
+#   2. A modest num_ctx (16k) so weights + KV cache fit; Ollama auto-offloads a
+#      few layers to CPU if the window is briefly exceeded.
+#
+# Tradeoff: this is the *fits-on-the-card* profile, not the *fastest* or
+# *smartest* one. For a bigger GPU use config.yaml (DeepSeek-R1 reasoning +
+# qwen2.5-coder:14b); for a quick mid-size run use config.fast.yaml (32k ctx).
+
+ollama:
+  base_url: "http://localhost:11434"
+  # Fits a trimmed ProjectBrief + plan + one file comfortably under 6 GB.
+  num_ctx: 16000
+  request_timeout: 900
+  temperature: 0.15
+  # Keep the single model resident for the whole run — no swap thrash.
+  keep_alive: "30m"
+  # Bound generations so a runaway output can't blow the small KV cache.
+  num_predict: 4096
+  # Soft char budget for the ProjectBrief injected into every prompt. With a
+  # 16k window a large file inventory would crowd out the actual task, so the
+  # brief is trimmed to this many characters (long file tail omitted).
+  brief_char_budget: 8000
+  # Caveman/terse internal reasoning (Chain-of-Draft style) — fewer thinking
+  # tokens => faster on local hardware. true = all judgement roles; or a list
+  # of roles. implementor/testwriter are always excluded (they emit raw code).
+  terse_reasoning: true
+
+# One model for every role — the key to avoiding reload thrash on 6 GB.
+models:
+  planner_model: "qwen2.5-coder:7b"
+  debater_model: "qwen2.5-coder:7b"
+  judge_model: "qwen2.5-coder:7b"
+  architect_model: "qwen2.5-coder:7b"
+  implementor_model: "qwen2.5-coder:7b"
+  review_model: "qwen2.5-coder:7b"
+  fix_planner_model: "qwen2.5-coder:7b"
+  testwriter_model: "qwen2.5-coder:7b"
+  tester_model: "qwen2.5-coder:7b"
+  linter_model: "qwen2.5-coder:7b"
+  committer_model: "qwen2.5-coder:7b"
+  memory_model: "qwen2.5-coder:7b"
+
+model_options:
+  implementor_model:
+    temperature: 0.05
+  testwriter_model:
+    temperature: 0.1
+  review_model:
+    temperature: 0.0
+
+# Web research: pull existing engineering practice for each milestone so the
+# models don't re-derive well-known approaches. Requires network access.
+# Fetched pages are treated as UNTRUSTED data (never executed). Set
+# enabled: false for fully offline runs.
+research:
+  enabled: true
+  max_results: 4
+  fetch: 2            # top results to fetch + digest
+  fetch_chars: 6000   # max chars read per page
+  digest_chars: 10000 # cap on combined web text sent to the digest model
+  timeout: 15
+
+execution:
+  max_repair_attempts: 4
+  # Bounded re-attempts of a blocked milestone before it is left blocked for good.
+  max_block_retries: 2
+  # Prompt interactively when a milestone exhausts its repair budget,
+  # offering continue/retry/skip/ignore-tests/stop instead of silently
+  # blocking. Only kicks in when stdin is a TTY. Set false for CI/unattended runs.
+  interactive_gate: true
+  # Extra repair attempts granted when the operator chooses "retry" at the gate.
+  gate_retry_bonus: 5
+  max_milestones_per_run: 0
+  graph_recursion_limit: 200
+  run_linters: true
+  run_tests: true
+  auto_commit: true
+
+paths:
+  plan_file: "PROJECT_PLAN.md"
+  database: "storage/memory.db"
+  protected:
+    - ".git"
+    - ".venv"
+    - "storage/memory.db"
+    - "agentic"

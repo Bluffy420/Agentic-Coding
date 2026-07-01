@@ -1,0 +1,65 @@
+# Agentic Pipeline configuration
+# All models are served locally by Ollama.
+
+ollama:
+  base_url: "http://localhost:11434"
+  # DeepSeek-R1 advertises a 128k context window. We exploit it so entire
+  # PROJECT_PLAN.md files and large repo summaries fit in a single prompt.
+  num_ctx: 128000
+  # Generation timeout per call (seconds). Reasoning models are slow.
+  request_timeout: 600
+  temperature: 0.2
+
+# Per-role model assignment. Swap any of these freely.
+models:
+  planner_model: "deepseek-r1:latest"
+  debater_model: "deepseek-r1:latest"
+  judge_model: "deepseek-r1:latest"
+  architect_model: "deepseek-r1:latest"
+  implementor_model: "qwen2.5-coder:14b"
+  review_model: "deepseek-r1:latest"
+  fix_planner_model: "deepseek-r1:latest"
+  testwriter_model: "qwen2.5-coder:14b"
+  tester_model: "qwen2.5-coder:14b"
+  linter_model: "qwen2.5-coder:14b"
+  committer_model: "deepseek-r1:latest"
+  memory_model: "deepseek-r1:latest"
+
+# Per-role overrides (optional). Leave empty to inherit from `ollama` block.
+model_options:
+  implementor_model:
+    temperature: 0.1
+  review_model:
+    temperature: 0.0
+
+execution:
+  # Maximum repair attempts for a single milestone before it is marked blocked.
+  max_repair_attempts: 4
+  # Times a blocked milestone is re-attempted before being left blocked for good.
+  max_block_retries: 2
+  # Prompt interactively when a milestone exhausts its repair budget,
+  # offering continue/retry/skip/ignore-tests/stop instead of silently
+  # blocking. Only kicks in when stdin is a TTY. Set false for CI/unattended runs.
+  interactive_gate: true
+  # Extra repair attempts granted when the operator chooses "retry" at the gate.
+  gate_retry_bonus: 5
+  # Maximum milestones to process in one `python main.py` run. 0 = unlimited.
+  max_milestones_per_run: 0
+  # Recursion limit handed to LangGraph (loops back many times).
+  graph_recursion_limit: 200
+  # Run linters during the loop.
+  run_linters: true
+  # Run tests during the loop.
+  run_tests: true
+  # Auto-commit completed milestones (requires a git repo).
+  auto_commit: true
+
+paths:
+  plan_file: "PROJECT_PLAN.md"
+  database: "storage/memory.db"
+  # Files/dirs the implementor is never allowed to touch.
+  protected:
+    - ".git"
+    - ".venv"
+    - "storage/memory.db"
+    - "agentic"

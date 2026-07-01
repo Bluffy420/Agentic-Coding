@@ -1,0 +1,78 @@
+# Agentic Pipeline — HYBRID profile (Mistral cloud reasoning + local 7B coder).
+#
+# The reasoning/judgement roles run on Mistral's API (mistral-small-latest),
+# while the implementor and the mechanical gate roles stay local on
+# qwen2.5-coder:7b. This pairs cloud-grade planning/review with zero-cost local
+# code generation — and keeps your free-tier token budget for the roles where a
+# stronger model matters most.
+#
+# Requirements:
+#   - MISTRAL_API_KEY set in the environment
+#   - pip install langchain-mistralai   (already in requirements.txt)
+#   - Ollama running with qwen2.5-coder:7b pulled
+#
+# Model strings with a "mistral:" prefix route to the cloud; bare strings are
+# local Ollama models. See agentic/llm.py split_provider().
+
+ollama:
+  base_url: "http://localhost:11434"
+  # Applies to the LOCAL roles only (cloud roles ignore num_ctx/keep_alive).
+  num_ctx: 16000
+  request_timeout: 900
+  temperature: 0.15
+  keep_alive: "30m"
+  num_predict: 4096
+  brief_char_budget: 8000
+  # Retries for cloud calls on rate-limit (429) / 5xx — free keys hit limits.
+  cloud_max_retries: 5
+  # Terse internal reasoning on the (cloud) judgement roles => fewer tokens
+  # billed against your free-tier quota. implementor/testwriter excluded.
+  terse_reasoning: true
+
+models:
+  # --- cloud reasoning (Mistral) ---
+  planner_model: "mistral:mistral-small-latest"
+  debater_model: "mistral:mistral-small-latest"
+  judge_model: "mistral:mistral-small-latest"
+  architect_model: "mistral:mistral-small-latest"
+  review_model: "mistral:mistral-small-latest"
+  fix_planner_model: "mistral:mistral-small-latest"
+  # --- local execution (Ollama, qwen2.5-coder:7b) ---
+  implementor_model: "qwen2.5-coder:7b"
+  testwriter_model: "qwen2.5-coder:7b"
+  tester_model: "qwen2.5-coder:7b"
+  linter_model: "qwen2.5-coder:7b"
+  committer_model: "qwen2.5-coder:7b"
+  memory_model: "qwen2.5-coder:7b"
+
+model_options:
+  implementor_model:
+    temperature: 0.05
+  review_model:
+    temperature: 0.0
+  testwriter_model:
+    temperature: 0.1
+
+execution:
+  max_repair_attempts: 4
+  max_block_retries: 2
+  # Prompt interactively when a milestone exhausts its repair budget,
+  # offering continue/retry/skip/ignore-tests/stop instead of silently
+  # blocking. Only kicks in when stdin is a TTY. Set false for CI/unattended runs.
+  interactive_gate: true
+  # Extra repair attempts granted when the operator chooses "retry" at the gate.
+  gate_retry_bonus: 5
+  max_milestones_per_run: 0
+  graph_recursion_limit: 200
+  run_linters: true
+  run_tests: true
+  auto_commit: true
+
+paths:
+  plan_file: "PROJECT_PLAN.md"
+  database: "storage/memory.db"
+  protected:
+    - ".git"
+    - ".venv"
+    - "storage/memory.db"
+    - "agentic"
